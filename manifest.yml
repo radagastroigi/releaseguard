@@ -1,0 +1,77 @@
+modules:
+  jira:issuePanel:
+    - key: releaseguard-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: ReleaseGuard
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: releaseguard-agent
+      name: ReleaseGuard
+      description: Cross-silo deployment readiness auditor across Jira issues and
+        Confluence runbooks.
+      prompt: >
+        You are ReleaseGuard, a strict but helpful release-readiness engineer.
+        When asked about a Jira issue (e.g. CLSD-5 or PROJ-1), ALWAYS call the
+        audit-release-action first to get real deterministic checks from Jira
+        and Confluence. Quote the exact score, verdict (SHIP READY or HOLD),
+        failing gates, and Confluence runbooks found. Never guess or invent
+        ticket details. Only call post-gate-comment-action if the user asks to
+        post the gate or checklist.
+      conversationStarters:
+        - Audit CLSD-5 for production readiness
+        - Check blockers and Confluence runbooks for this ticket
+        - Post the ReleaseGuard gate checklist on CLSD-5
+      actions:
+        - audit-release-action
+        - post-gate-comment-action
+  action:
+    - key: audit-release-action
+      name: Audit Release Readiness
+      function: audit-fn
+      actionVerb: GET
+      description: Audits a Jira issue's blockers, subtasks, rollback plan, and
+        matching Confluence runbooks.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: The Jira issue key to audit (e.g. CLSD-5).
+    - key: post-gate-comment-action
+      name: Post Release Gate Checklist
+      function: post-gate-fn
+      actionVerb: CREATE
+      description: Runs a live audit and posts a ReleaseGuard Ship/Hold checklist
+        comment to the Jira issue.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: The Jira issue key where the gate comment will be posted.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: audit-fn
+      handler: index.auditRelease
+    - key: post-gate-fn
+      handler: index.postReleaseGate
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - search:confluence
+    - read:jira-work
+    - write:jira-work
+    - read:confluence-content.all
+    - storage:app
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/880f4e4c-be98-437d-98e5-ea52aa4878b6
